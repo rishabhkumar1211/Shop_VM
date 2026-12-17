@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import Garment from "./components/Garment.jsx";
+import AuthPage from "./components/AuthPage.jsx";
 import Rail from "./components/Rail.jsx";
 /*
+import Garment from "./components/Garment.jsx";
 import Panel from "./components/Panel.jsx";
 */
 import Kpi from "./components/Kpi.jsx";
@@ -11,7 +12,7 @@ import SetupVmPage from "./pages/SetupVmPage.jsx";
 import ProductRosPage from "./pages/ProductRosPage.jsx";
 import RailRosPage from "./pages/RailRosPage.jsx";
 */
-import { PR, RAILS, STORES, seed /*, hash, isoDate */ } from "./data.js";
+import { RAILS, STORES, seed /*, PR, hash, isoDate */ } from "./data.js";
 
 const ROUTES = {
   cover: "/",
@@ -32,6 +33,45 @@ const PAGE_LABEL = {
   rail: "Rail ROS",
 };
 */
+
+const USERS_KEY = "store_vm_users";
+const SESSION_KEY = "store_vm_session";
+const DEMO_USERS = [
+  { name: "Store Manager", email: "manager@storevm.in", role: "Store Manager", password: "storevm123" },
+];
+
+function loadUsers() {
+  try {
+    const raw = localStorage.getItem(USERS_KEY);
+    if (!raw) return DEMO_USERS;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length ? parsed : DEMO_USERS;
+  } catch {
+    return DEMO_USERS;
+  }
+}
+
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(user, remember) {
+  try {
+    localStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(SESSION_KEY);
+    if (user) {
+      const target = remember ? localStorage : sessionStorage;
+      target.setItem(SESSION_KEY, JSON.stringify(user));
+    }
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+}
 
 const floorsOf = (store) => (STORES.find((s) => s[0] === store) || [0, []])[1];
 
@@ -54,7 +94,7 @@ function buildUrl(page, store, floor) {
   return path;
 }
 
-function readRouteFromLocation() {
+function readRouteFromLocation(hasSession) {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
   let page = PATH_TO_PAGE[path] || "cover";
   const params = new URLSearchParams(window.location.search);
@@ -62,7 +102,9 @@ function readRouteFromLocation() {
   const f = params.get("floor") || "";
   const validStore = STORES.some((entry) => entry[0] === s) ? s : "";
   const validFloor = validStore && floorsOf(validStore).includes(f) ? f : "";
-  if (page === "floor" && !isValidStoreFloor(validStore, validFloor)) {
+  if (!hasSession && page !== "cover") {
+    page = "cover";
+  } else if (page === "floor" && !isValidStoreFloor(validStore, validFloor)) {
     page = "select";
   }
   /*
@@ -75,7 +117,7 @@ function readRouteFromLocation() {
 
 function getPageTitle({ page, store, floor /*, editing, dirty */ }) {
   const brand = "Store_VM";
-  if (page === "cover") return `${brand} — Visual Merchandising`;
+  if (page === "cover") return `Sign In — ${brand}`;
   if (page === "select") {
     return store ? `Select Floor · ${store} — ${brand}` : `Select Store — ${brand}`;
   }
@@ -100,45 +142,20 @@ function getPageTitle({ page, store, floor /*, editing, dirty */ }) {
   */
 }
 
-/* ---------- Screen 0: cover ---------- */
-function Cover({ onStart }) {
-  return (
-    <div className="cov">
-      <div>
-        <div className="demo">
-          {[0, 1].map((r) => (
-            <div className="rr" key={r}>
-              <i className="p1" />
-              <i className="p2" />
-              <div className="gs">
-                {Array.from({ length: 8 }, (_, i) => (
-                  <div className="g" key={i} style={{ "--i": r * 8 + i }}>
-                    <Garment product={PR[(r * 7 + i * 3) % 20]} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <h1 className="t">Store VM Software</h1>
-        <p className="lead">Plan every rail, drag products into place, and see what sells, store by store.</p>
-        <Tip text="Choose a store and floor to open its visual merchandising plan">
-          <button type="button" className="btn" onClick={onStart}>Get started</button>
-        </Tip>
-      </div>
-      <div className="key">
-        <span><i style={{ background: "#757575" }} />Input box</span>
-        <span><i style={{ background: "var(--ac)" }} />Button</span>
-      </div>
-    </div>
-  );
-}
-
 /* ---------- Screen 1: store + floor ---------- */
-function StoreSelect({ store, floor, onStore, onFloor, onView }) {
+function StoreSelect({ session, store, floor, onStore, onFloor, onView, onSignOut }) {
   return (
     <div className="cov">
       <div className="card sel">
+        <div className="selUser">
+          <div>
+            <b>{session.name}</b>
+            <small>{session.role}</small>
+          </div>
+          <Tip text="Sign out and return to login screen">
+            <button type="button" className="topBtn" onClick={onSignOut}>Sign out</button>
+          </Tip>
+        </div>
         <h2>Choose a store</h2>
         <label>
           Store
@@ -163,7 +180,9 @@ function StoreSelect({ store, floor, onStore, onFloor, onView }) {
 }
 
 export default function App() {
-  const [initialRoute] = useState(readRouteFromLocation);
+  const [session, setSession] = useState(loadSession);
+  const [users, setUsers] = useState(loadUsers);
+  const [initialRoute] = useState(() => readRouteFromLocation(Boolean(loadSession())));
   const [page, setPage] = useState(initialRoute.page);
   const [dir, setDir] = useState(1);
   const [store, setStore] = useState(initialRoute.store);
@@ -214,7 +233,7 @@ export default function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      const next = readRouteFromLocation();
+      const next = readRouteFromLocation(Boolean(session));
       setDir(-1);
       setPage(next.page);
       if (next.store) setStore(next.store);
@@ -223,7 +242,7 @@ export default function App() {
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, []);
+  }, [session]);
 
   const ensureSeeded = (s, f) => {
     const k = s + "|" + f;
@@ -252,12 +271,14 @@ export default function App() {
   };
   */
 
-  const navigate = (nextPage, { nextStore = store, nextFloor = floor /*, railId = null */ } = {}) => {
+  const navigate = (nextPage, { nextStore = store, nextFloor = floor, activeSession = session /*, railId = null */ } = {}) => {
     const allowedPage = nextPage === "cover" || nextPage === "select" || nextPage === "floor" ? nextPage : "select";
     const targetPage =
-      allowedPage === "floor" && !isValidStoreFloor(nextStore, nextFloor)
-        ? "select"
-        : allowedPage;
+      !activeSession && allowedPage !== "cover"
+        ? "cover"
+        : allowedPage === "floor" && !isValidStoreFloor(nextStore, nextFloor)
+          ? "select"
+          : allowedPage;
 
     if (targetPage === "floor") {
       ensureSeeded(nextStore, nextFloor);
@@ -299,6 +320,49 @@ export default function App() {
       });
     }
     */
+  };
+
+  const handleAuth = ({ mode, name, email, role, password, remember }) => {
+    if (mode === "register") {
+      if (users.some((u) => u.email.toLowerCase() === email)) {
+        return { ok: false, field: "email", error: "An account with this email already exists. Sign in instead." };
+      }
+      const nextUser = { name, email, role, password };
+      const nextUsers = [...users, nextUser];
+      setUsers(nextUsers);
+      try {
+        localStorage.setItem(USERS_KEY, JSON.stringify(nextUsers));
+      } catch {
+        // ignore storage errors
+      }
+      const userSession = { name, email, role };
+      setSession(userSession);
+      saveSession(userSession, remember);
+      showToast(`Account created — welcome, ${name}`);
+      navigate("select", { activeSession: userSession });
+      return { ok: true };
+    }
+
+    const match = users.find((u) => u.email.toLowerCase() === email);
+    if (!match) {
+      return { ok: false, field: "email", error: "No account found for this email. Create an account or use the demo login." };
+    }
+    if (match.password !== password) {
+      return { ok: false, field: "password", error: "Incorrect password. Please try again." };
+    }
+    const userSession = { name: match.name, email: match.email, role: match.role };
+    setSession(userSession);
+    saveSession(userSession, remember);
+    showToast(`Welcome back, ${match.name}`);
+    navigate("select", { activeSession: userSession });
+    return { ok: true };
+  };
+
+  const handleSignOut = () => {
+    setSession(null);
+    saveSession(null, true);
+    navigate("cover", { activeSession: null });
+    showToast("Signed out");
   };
 
   const switchStore = (newStore) => {
@@ -552,6 +616,14 @@ export default function App() {
           )}
         </span>
 
+        {session && (
+          <Tip text={`Signed in as ${session.name} (${session.role}). Click to sign out`}>
+            <button type="button" className="topBtn" onClick={handleSignOut}>
+              Sign out
+            </button>
+          </Tip>
+        )}
+
         {/*
         <span className={"pill" + (dirty ? " dty" : "")}>
           {dirty ? "Unsaved changes" : "All changes saved"}
@@ -616,16 +688,25 @@ export default function App() {
 
   /* ---------- pages ---------- */
   let body;
-  if (page === "cover") {
-    body = <Cover onStart={() => navigate("select")} />;
+  if (page === "cover" || !session) {
+    body = (
+      <AuthPage
+        session={session}
+        onAuth={handleAuth}
+        onContinue={() => navigate("select")}
+        onSignOut={handleSignOut}
+      />
+    );
   } else if (page === "select") {
     body = (
       <StoreSelect
+        session={session}
         store={store}
         floor={floor}
         onStore={(v) => { const f = floorsOf(v); setStore(v); setFloor(f.length === 1 ? f[0] : ""); }}
         onFloor={setFloor}
         onView={() => navigate("floor", { nextStore: store, nextFloor: floor })}
+        onSignOut={handleSignOut}
       />
     );
   } else {
