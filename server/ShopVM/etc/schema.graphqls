@@ -2,8 +2,8 @@
 # Prefix all types, queries and mutations with "shopVm" / "ShopVm".
 
 type Query {
-    shopVmPing: ShopVmPing
-        @resolver(class: "Loom\\ShopVM\\Model\\Resolver\\Ping")
+    shopVmUserLogin(input: ShopVmUserLoginInput!): ShopVmUserLoginOutput
+        @resolver(class: "Loom\\ShopVM\\Model\\Resolver\\LoginUser")
         @doc(description: "Health check for the Shop VM app")
 }
 
@@ -13,11 +13,16 @@ type Mutation {
         @doc(description: "Register a new Shop VM app user")
 }
 
-type ShopVmPing @doc(description: "Shop VM API status") {
-    status: String @doc(description: "Always 'ok' when the module is active")
-    module: String @doc(description: "Module name")
-    store_code: String @doc(description: "Current store view code")
-    timestamp: String @doc(description: "Server time (UTC, ISO 8601)")
+input ShopVmUserLoginInput @doc(description: "Login Shop VM user") {
+    email: String! @doc(description: "Email address (unique, stored lower-case)")
+    password: String! @doc(description: "Plain-text password, at least 6 characters; stored hashed")
+    mobile_number: String @doc(description: "Optional mobile number, 10-15 digits, optional leading + (unique)")
+}
+
+type ShopVmUserLoginOutput @doc(description: "Result of shopVmUserLogin") {
+    success: Boolean!
+    message: String
+    token: String
 }
 
 input ShopVmRegisterUserInput @doc(description: "New Shop VM user") {
