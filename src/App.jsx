@@ -14,6 +14,10 @@ import RailRosPage from "./pages/RailRosPage.jsx";
 */
 import { RAILS, STORES, seed /*, PR, hash, isoDate */ } from "./data.js";
 
+// App is served from a subfolder (vite `base`, e.g. "/shop-vm/"). ROUTES stay
+// relative to it; BASE is added when writing URLs and stripped when reading.
+const BASE = import.meta.env.BASE_URL.replace(/\/+$/, "");
+
 const ROUTES = {
   cover: "/",
   select: "/select",
@@ -80,7 +84,7 @@ function isValidStoreFloor(store, floor) {
 }
 
 function buildUrl(page, store, floor) {
-  const path = ROUTES[page] || "/";
+  const path = BASE + (ROUTES[page] || "/");
   if (page === "floor" && isValidStoreFloor(store, floor)) {
     const params = new URLSearchParams({ store, floor });
     return `${path}?${params.toString()}`;
@@ -95,7 +99,9 @@ function buildUrl(page, store, floor) {
 }
 
 function readRouteFromLocation(hasSession) {
-  const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  let pathname = window.location.pathname;
+  if (BASE && pathname.startsWith(BASE)) pathname = pathname.slice(BASE.length);
+  const path = pathname.replace(/\/+$/, "") || "/";
   let page = PATH_TO_PAGE[path] || "cover";
   const params = new URLSearchParams(window.location.search);
   const s = params.get("store") || "";
