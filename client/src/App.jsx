@@ -13,6 +13,7 @@ import ProductRosPage from "./pages/ProductRosPage.jsx";
 import RailRosPage from "./pages/RailRosPage.jsx";
 */
 import { RAILS, STORES, seed /*, PR, hash, isoDate */ } from "./data.js";
+import { loginUser, registerUser } from "./api/magento.js";
 
 // App is served from a subfolder (vite `base`, e.g. "/shop-vm/"). ROUTES stay
 // relative to it; BASE is added when writing URLs and stripped when reading.
@@ -38,20 +39,26 @@ const PAGE_LABEL = {
 };
 */
 
+// Display-only profile cache (name/role); shopVmUserLogin returns just a token
 const USERS_KEY = "store_vm_users";
 const SESSION_KEY = "store_vm_session";
-const DEMO_USERS = [
-  { name: "Store Manager", email: "manager@storevm.in", role: "Store Manager", password: "storevm123" },
-];
+
+// The resolver returns human-readable messages; point them at the right input.
+function fieldForError(message = "") {
+  const m = message.toLowerCase();
+  if (m.includes("email")) return "email";
+  if (m.includes("mobile")) return "mobile";
+  if (m.includes("password")) return "password";
+  if (m.includes("name")) return "name";
+  return undefined;
+}
 
 function loadUsers() {
   try {
-    const raw = localStorage.getItem(USERS_KEY);
-    if (!raw) return DEMO_USERS;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length ? parsed : DEMO_USERS;
+    const parsed = JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return DEMO_USERS;
+    return [];
   }
 }
 
@@ -328,38 +335,79 @@ export default function App() {
     */
   };
 
-  const handleAuth = ({ mode, name, email, role, password, remember }) => {
+  const handleAuth = async ({ mode, name, email, role, password, mobileNumber, remember }) => {
     if (mode === "register") {
-      if (users.some((u) => u.email.toLowerCase() === email)) {
-        return { ok: false, field: "email", error: "An account with this email already exists. Sign in instead." };
+      let result;
+      try {
+        result = await registerUser({ name, email, role, password, mobileNumber });
+      } catch (err) {
+        const error = err?.message || "Registration failed. Please try again.";
+        return { ok: false, field: fieldForError(error), error };
       }
-      const nextUser = { name, email, role, password };
-      const nextUsers = [...users, nextUser];
+
+      if (!result?.success) {
+        const error = result?.message || "Registration failed. Please try again.";
+        return { ok: false, field: fieldForError(error), error };
+      }
+
+      // Trust the saved row over the form (email is lower-cased server-side)
+      const saved = result.user || {};
+      const userSession = {
+        id: saved.id,
+        name: saved.name || name,
+        email: saved.email || email,
+        role: saved.role || role,
+        mobileNumber: saved.mobile_number ?? (mobileNumber || null),
+      };
+
+      // Cached so a later sign-in can show the name and role: the login query
+      // answers with a token only.
+      const nextUsers = [
+        ...users.filter((u) => u.email.toLowerCase() !== userSession.email.toLowerCase()),
+        userSession,
+      ];
       setUsers(nextUsers);
       try {
         localStorage.setItem(USERS_KEY, JSON.stringify(nextUsers));
       } catch {
         // ignore storage errors
       }
-      const userSession = { name, email, role };
+
       setSession(userSession);
       saveSession(userSession, remember);
-      showToast(`Account created — welcome, ${name}`);
+      showToast(`Account created — welcome, ${userSession.name}`);
       navigate("select", { activeSession: userSession });
       return { ok: true };
     }
 
-    const match = users.find((u) => u.email.toLowerCase() === email);
-    if (!match) {
-      return { ok: false, field: "email", error: "No account found for this email. Create an account or use the demo login." };
+    let result;
+    try {
+      result = await loginUser({ email, password });
+    } catch (err) {
+      const error = err?.message || "Sign in failed. Please try again.";
+      return { ok: false, field: fieldForError(error), error };
     }
-    if (match.password !== password) {
-      return { ok: false, field: "password", error: "Incorrect password. Please try again." };
+
+    if (!result?.success) {
+      // One message covers a wrong password and an unknown address alike
+      const error = result?.message || "Invalid email or password.";
+      return { ok: false, field: fieldForError(error), error };
     }
-    const userSession = { name: match.name, email: match.email, role: match.role };
+
+    // The query returns only the token, so the display name and role come from
+    // the row cached at registration -- on another device there is none.
+    const cached = users.find((u) => u.email.toLowerCase() === email) || {};
+    const userSession = {
+      id: cached.id,
+      name: cached.name || email.split("@")[0],
+      email,
+      role: cached.role || "Team Member",
+      mobileNumber: cached.mobileNumber ?? null,
+      token: result.token,
+    };
     setSession(userSession);
     saveSession(userSession, remember);
-    showToast(`Welcome back, ${match.name}`);
+    showToast(`Welcome back, ${userSession.name}`);
     navigate("select", { activeSession: userSession });
     return { ok: true };
   };

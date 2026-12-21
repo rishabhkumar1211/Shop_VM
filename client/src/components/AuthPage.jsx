@@ -9,6 +9,9 @@ const ROLES = [
   { id: "Regional Lead", short: "Regional Lead" },
 ];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Mirrors Loom\ShopVM\Model\Resolver\RegisterUser (MOBILE_PATTERN + normalizeMobile)
+const MOBILE_RE = /^\+?[0-9]{10,15}$/;
+const normalizeMobile = (v) => v.replace(/[\s\-().]/g, "");
 const TOTAL_SLOTS = RAILS.reduce((sum, r) => sum + r.cap, 0);
 
 function getPasswordStrength(pw) {
@@ -28,6 +31,7 @@ export default function AuthPage({ session, onAuth, onContinue, onSignOut }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState(ROLES[0].id);
+  const [mobile, setMobile] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [remember, setRemember] = useState(true);
@@ -40,12 +44,13 @@ export default function AuthPage({ session, onAuth, onContinue, onSignOut }) {
 
   const nameRef = useRef(null);
   const emailRef = useRef(null);
+  const mobileRef = useRef(null);
   const passRef = useRef(null);
   const confirmRef = useRef(null);
 
   const strength = tab === "register" ? getPasswordStrength(password) : { score: 0, label: "" };
 
-  const validateField = (field, values = { name, email, password, confirm }, mode = tab) => {
+  const validateField = (field, values = { name, email, mobile, password, confirm }, mode = tab) => {
     const vName = values.name.trim();
     const vEmail = values.email.trim();
     const vPass = values.password;
@@ -58,6 +63,13 @@ export default function AuthPage({ session, onAuth, onContinue, onSignOut }) {
     if (field === "email") {
       if (!vEmail) return "Enter your work email address.";
       if (!EMAIL_RE.test(vEmail)) return "Enter a valid email address (e.g. name@store.com).";
+    }
+    if (field === "mobile" && mode === "register") {
+      // Optional, but must be valid when filled in
+      const vMobile = normalizeMobile(values.mobile.trim());
+      if (vMobile && !MOBILE_RE.test(vMobile)) {
+        return "Enter a valid mobile number (10 to 15 digits).";
+      }
     }
     if (field === "password") {
       if (!vPass) return "Enter a password.";
@@ -102,11 +114,12 @@ export default function AuthPage({ session, onAuth, onContinue, onSignOut }) {
     setFormError("");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
 
-    const fields = tab === "register" ? ["name", "email", "password", "confirm"] : ["email", "password"];
+    const fields =
+      tab === "register" ? ["name", "email", "mobile", "password", "confirm"] : ["email", "password"];
     const nextErrors = {};
     fields.forEach((f) => {
       const msg = validateField(f);
@@ -117,7 +130,7 @@ export default function AuthPage({ session, onAuth, onContinue, onSignOut }) {
       setErrors(nextErrors);
       setTouched(Object.fromEntries(fields.map((f) => [f, true])));
       setFormError("Please fix the highlighted fields to continue.");
-      const refMap = { name: nameRef, email: emailRef, password: passRef, confirm: confirmRef };
+      const refMap = { name: nameRef, email: emailRef, mobile: mobileRef, password: passRef, confirm: confirmRef };
       const firstInvalid = fields.find((f) => nextErrors[f]);
       refMap[firstInvalid]?.current?.focus();
       return;
@@ -125,20 +138,28 @@ export default function AuthPage({ session, onAuth, onContinue, onSignOut }) {
 
     setSubmitting(true);
     setFormError("");
-    const result = onAuth({
-      mode: tab,
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      role,
-      password,
-      remember,
-    });
 
-    if (!result.ok) {
+    try {
+      const result = await onAuth({
+        mode: tab,
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        role,
+        password,
+        mobileNumber: normalizeMobile(mobile.trim()),
+        remember,
+      });
+
+      if (!result.ok) {
+        setSubmitting(false);
+        setFormError(result.error);
+        const refMap = { name: nameRef, email: emailRef, mobile: mobileRef, password: passRef };
+        refMap[result.field]?.current?.focus();
+      }
+      // On success the app navigates away, so `submitting` stays on
+    } catch (err) {
       setSubmitting(false);
-      setFormError(result.error);
-      if (result.field === "email") emailRef.current?.focus();
-      if (result.field === "password") passRef.current?.focus();
+      setFormError(err?.message || "Something went wrong. Please try again.");
     }
   };
 
@@ -352,6 +373,33 @@ export default function AuthPage({ session, onAuth, onContinue, onSignOut }) {
                 )}
               </div>
 
+              {tab === "register" && (
+                <div className="fg">
+                  <label htmlFor={uid + "-mobile"}>
+                    Mobile number <span className="opt">(optional)</span>
+                  </label>
+                  <input
+                    ref={mobileRef}
+                    id={uid + "-mobile"}
+                    name="mobile_number"
+                    type="tel"
+                    className="inp authInp"
+                    autoComplete="tel"
+                    inputMode="tel"
+                    enterKeyHint="next"
+                    placeholder="9876543210"
+                    value={mobile}
+                    aria-invalid={Boolean(touched.mobile && errors.mobile)}
+                    aria-describedby={touched.mobile && errors.mobile ? uid + "-mobile-err" : undefined}
+                    onChange={(e) => { setMobile(e.target.value); clearFieldError("mobile"); }}
+                    onBlur={() => onBlurField("mobile")}
+                  />
+                  {touched.mobile && errors.mobile && (
+                    <span id={uid + "-mobile-err"} className="ferr">{errors.mobile}</span>
+                  )}
+                </div>
+              )}
+
               <div className="fg">
                 <label htmlFor={uid + "-pass"}>
                   Password <span className="req" aria-hidden="true">*</span>
@@ -459,7 +507,9 @@ export default function AuthPage({ session, onAuth, onContinue, onSignOut }) {
               </div>
 
               <button type="submit" className="btn authSubmit" disabled={submitting}>
-                {tab === "login" ? "Sign In →" : "Create Account →"}
+                {submitting
+                  ? (tab === "login" ? "Signing in…" : "Creating account…")
+                  : (tab === "login" ? "Sign In →" : "Create Account →")}
               </button>
             </form>
 
