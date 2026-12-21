@@ -1,0 +1,22 @@
+{
+    "loom_shopvm_user": {
+        "column": {
+            "entity_id": true,
+            "name": true,
+            "role": true,
+            "email": true,
+            "password": true,
+            "mobile_number": true,
+            "otp": true,
+            "otp_created_at": true,
+            "otp_expires_at": true,
+            "created_at": true,
+            "updated_at": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "LOOM_SHOPVM_USER_EMAIL": true,
+            "LOOM_SHOPVM_USER_MOBILE_NUMBER": true
+        }
+    }
+}

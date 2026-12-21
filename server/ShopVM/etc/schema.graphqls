@@ -1,0 +1,44 @@
+# Loom_ShopVM - GraphQL API for the Shop VM React app (/shop-vm/).
+# Prefix all types, queries and mutations with "shopVm" / "ShopVm".
+
+type Query {
+    shopVmPing: ShopVmPing
+        @resolver(class: "Loom\\ShopVM\\Model\\Resolver\\Ping")
+        @doc(description: "Health check for the Shop VM app")
+}
+
+type Mutation {
+    shopVmRegisterUser(input: ShopVmRegisterUserInput!): ShopVmRegisterUserOutput
+        @resolver(class: "Loom\\ShopVM\\Model\\Resolver\\RegisterUser")
+        @doc(description: "Register a new Shop VM app user")
+}
+
+type ShopVmPing @doc(description: "Shop VM API status") {
+    status: String @doc(description: "Always 'ok' when the module is active")
+    module: String @doc(description: "Module name")
+    store_code: String @doc(description: "Current store view code")
+    timestamp: String @doc(description: "Server time (UTC, ISO 8601)")
+}
+
+input ShopVmRegisterUserInput @doc(description: "New Shop VM user") {
+    name: String! @doc(description: "Full name, 2-255 characters")
+    email: String! @doc(description: "Email address (unique, stored lower-case)")
+    role: String! @doc(description: "User role, e.g. Store Manager (max 64 characters)")
+    password: String! @doc(description: "Plain-text password, at least 6 characters; stored hashed")
+    mobile_number: String @doc(description: "Optional mobile number, 10-15 digits, optional leading + (unique)")
+}
+
+type ShopVmRegisterUserOutput @doc(description: "Result of shopVmRegisterUser") {
+    success: Boolean!
+    message: String
+    user: ShopVmUser
+}
+
+type ShopVmUser @doc(description: "Shop VM app user (password and OTP are never exposed)") {
+    id: Int!
+    name: String
+    email: String
+    role: String
+    mobile_number: String
+    created_at: String
+}

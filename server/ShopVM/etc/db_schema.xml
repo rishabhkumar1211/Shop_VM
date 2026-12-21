@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * @category  Loom
+ * @package   Loom_ShopVM
+ */
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="loom_shopvm_user" resource="default" engine="innodb" comment="Shop VM App Users">
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="false" identity="true"
+                comment="User ID"/>
+        <column xsi:type="varchar" name="name" length="255" nullable="false" comment="Full Name"/>
+        <column xsi:type="varchar" name="role" length="64" nullable="true" comment="Role"/>
+        <column xsi:type="varchar" name="email" length="255" nullable="false" comment="Email"/>
+        <column xsi:type="varchar" name="password" length="255" nullable="true"
+                comment="Password hash (never plain text)"/>
+        <column xsi:type="varchar" name="mobile_number" length="20" nullable="true" comment="Mobile Number"/>
+        <column xsi:type="varchar" name="otp" length="255" nullable="true" comment="OTP (store hashed)"/>
+        <column xsi:type="datetime" name="otp_created_at" nullable="true" comment="OTP Created Time"/>
+        <column xsi:type="datetime" name="otp_expires_at" nullable="true" comment="OTP Expiration Time"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false"
+                default="CURRENT_TIMESTAMP" comment="Created At"/>
+        <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false"
+                default="CURRENT_TIMESTAMP" comment="Updated At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="entity_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="LOOM_SHOPVM_USER_EMAIL">
+            <column name="email"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="LOOM_SHOPVM_USER_MOBILE_NUMBER">
+            <column name="mobile_number"/>
+        </constraint>
+    </table>
+</schema>
