@@ -18,5 +18,32 @@
             "LOOM_SHOPVM_USER_EMAIL": true,
             "LOOM_SHOPVM_USER_MOBILE_NUMBER": true
         }
+    },
+    "loom_shopvm_store": {
+        "column": {
+            "id": true,
+            "store_name": true,
+            "store_code": true,
+            "floor_count": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "LOOM_SHOPVM_STORE_STORE_CODE": true
+        }
+    },
+    "loom_shopvm_store_details": {
+        "column": {
+            "id": true,
+            "parent_id": true,
+            "floor_no": true,
+            "rail_count": true,
+            "garment_in_rail": true,
+            "floor_img": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "LOOM_SHOPVM_STORE_DETAILS_PARENT_ID_LOOM_SHOPVM_STORE_ID": true,
+            "LOOM_SHOPVM_STORE_DETAILS_PARENT_ID_FLOOR_NO": true
+        }
     }
 }

@@ -11,4 +11,21 @@
     <preference for="Loom\ShopVM\Api\UserRepositoryInterface" type="Loom\ShopVM\Model\UserRepository"/>
     <preference for="Loom\ShopVM\Api\Data\UserSearchResultsInterface"
                 type="Loom\ShopVM\Model\UserSearchResults"/>
+
+    <preference for="Loom\ShopVM\Api\Data\StoreInterface" type="Loom\ShopVM\Model\Store"/>
+    <preference for="Loom\ShopVM\Api\StoreRepositoryInterface" type="Loom\ShopVM\Model\StoreRepository"/>
+    <preference for="Loom\ShopVM\Api\Data\StoreSearchResultsInterface"
+                type="Loom\ShopVM\Model\StoreSearchResults"/>
+
+    <preference for="Loom\ShopVM\Api\Data\StoreFloorInterface" type="Loom\ShopVM\Model\StoreFloor"/>
+    <preference for="Loom\ShopVM\Api\StoreFloorRepositoryInterface"
+                type="Loom\ShopVM\Model\StoreFloorRepository"/>
+    <preference for="Loom\ShopVM\Api\Data\StoreFloorSearchResultsInterface"
+                type="Loom\ShopVM\Model\StoreFloorSearchResults"/>
+
+    <preference for="Loom\ShopVM\Api\Data\StoreRailInterface" type="Loom\ShopVM\Model\StoreRail"/>
+    <preference for="Loom\ShopVM\Api\StoreRailRepositoryInterface"
+                type="Loom\ShopVM\Model\StoreRailRepository"/>
+    <preference for="Loom\ShopVM\Api\Data\StoreRailSearchResultsInterface"
+                type="Loom\ShopVM\Model\StoreRailSearchResults"/>
 </config>

@@ -11,6 +11,10 @@ type Mutation {
     shopVmRegisterUser(input: ShopVmRegisterUserInput!): ShopVmRegisterUserOutput
         @resolver(class: "Loom\\ShopVM\\Model\\Resolver\\RegisterUser")
         @doc(description: "Register a new Shop VM app user")
+
+    shopVmSaveStore(input: ShopVmSaveStoreInput!): ShopVmSaveStoreOutput
+        @resolver(class: "Loom\\ShopVM\\Model\\Resolver\\SaveStore")
+        @doc(description: "Create or update a Shop VM store along with its floor and rail details")
 }
 
 input ShopVmUserLoginInput @doc(description: "Login Shop VM user") {
@@ -46,4 +50,51 @@ type ShopVmUser @doc(description: "Shop VM app user (password and OTP are never 
     role: String
     mobile_number: String
     created_at: String
+}
+
+input ShopVmSaveStoreInput @doc(description: "Store with optional floor and rail details") {
+    store_name: String! @doc(description: "Store name (max 150 characters)")
+    store_code: String! @doc(description: "Unique store code (max 50 characters)")
+    floors: [ShopVmStoreFloorInput!] @doc(description: "Floor details for the store")
+}
+
+input ShopVmStoreFloorInput @doc(description: "Floor details for a Shop VM store") {
+    floor_no: Int! @doc(description: "Floor number (non-negative integer, unique per store)")
+    floor_img: String @doc(description: "Optional floor image path or URL (max 255 characters)")
+    rails: [ShopVmStoreRailInput!] @doc(description: "Rail details for the floor")
+}
+
+input ShopVmStoreRailInput @doc(description: "Rail details for a Shop VM store floor") {
+    rail_no: Int! @doc(description: "Rail number (non-negative integer, unique per floor)")
+    garment_count: Int @doc(description: "Garment count on the rail (non-negative integer, defaults to 0)")
+}
+
+type ShopVmSaveStoreOutput @doc(description: "Result of shopVmSaveStore") {
+    success: Boolean!
+    message: String
+    store: ShopVmStore
+}
+
+type ShopVmStore @doc(description: "Shop VM store with its floors and rails") {
+    id: Int!
+    store_name: String!
+    store_code: String!
+    created_at: String
+    updated_at: String
+    floors: [ShopVmStoreFloor!]!
+}
+
+type ShopVmStoreFloor @doc(description: "Shop VM store floor with its rails") {
+    id: Int!
+    store_id: Int!
+    floor_no: Int!
+    floor_img: String
+    rails: [ShopVmStoreRail!]!
+}
+
+type ShopVmStoreRail @doc(description: "Shop VM store rail") {
+    id: Int!
+    floor_id: Int!
+    rail_no: Int!
+    garment_count: Int!
 }
